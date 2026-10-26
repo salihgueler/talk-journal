@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option C: Ticket stubs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #111111; --fg: #FED60A; --accent: #FED60A; --fg-muted: #B8A65A;
+    --fs-display: clamp(2.5rem, 6vw, 6rem); --fs-h2: 1.5rem; --fs-body: 1.0625rem; --fs-small: .8125rem;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  ::selection { background: var(--fg); color: var(--bg); }
+  body { background: var(--bg); color: var(--fg); font: 400 var(--fs-body)/1.5 Archivo, sans-serif; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 24px 40px; }
+  header b { font-family: "Dela Gothic One"; font-size: 1.5rem; }
+  header span { font-weight: 600; }
+  .stubs { padding: 8px 40px 40px; }
+  .stub { display: grid; grid-template-columns: 120px 1fr 200px; align-items: center; border-top: 2px dashed var(--fg); padding: 22px 0; }
+  .stub .when { font-weight: 600; font-size: var(--fs-small); text-transform: uppercase; letter-spacing: .08em; }
+  .stub h2 { font-family: "Dela Gothic One"; font-weight: 400; font-size: 2rem; line-height: 1.05; letter-spacing: -.01em; transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+  .stub:hover h2 { transform: translateX(14px); }
+  .stub .state { justify-self: end; font-weight: 800; }
+  .live { background: var(--fg); color: var(--bg); margin: 0 -40px; padding: 40px; display: grid; grid-template-columns: 1fr 380px; gap: 48px; border-top: 0; }
+  .live h1 { font-family: "Dela Gothic One"; font-weight: 400; font-size: var(--fs-display); line-height: .95; letter-spacing: -.02em; max-width: 14ch; margin: 8px 0 28px; }
+  .live .when { font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-small); }
+  .live p.t { max-width: 60ch; margin-top: 10px; }
+  .live p.t:last-of-type { opacity: .6; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  .clock { font-family: "Dela Gothic One"; font-size: 4rem; line-height: 1; }
+  textarea { min-height: 140px; background: var(--bg); color: var(--fg); border: 0; padding: 16px; font: inherit; caret-color: var(--fg); resize: none; }
+  button { background: var(--bg); color: var(--fg); border: 0; padding: 18px; font: 800 1.0625rem Archivo, sans-serif; cursor: pointer; }
+  button:focus-visible, textarea:focus-visible { outline: 3px solid var(--bg); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><b>Talk journal</b><span>14 talks this week · Sign out</span></header>
+<div class="stubs">
+  <article class="stub live">
+    <div>
+      <p class="when">Now · Room 2 · 14:00</p>
+      <h1>Event-driven systems that let you sleep</h1>
+      <p class="t">We stopped paging on queue depth and started paging on message age, because depth spikes are normal on a Monday morning.</p>
+      <p class="t">The dead-letter queue is not a trash can. Somebody owns it, and it has its own dashboard.</p>
+      <p class="t">And the last thing, which took us a year to learn, is that retries need a budget</p>
+    </div>
+    <div class="side">
+      <p class="clock">● 18:42</p>
+      <label for="n" style="font-weight:800">Note at 18:42</label>
+      <textarea id="n" placeholder="Type a note. Enter pins it."></textarea>
+      <button>Stop and summarize</button>
+    </div>
+  </article>
+  <article class="stub"><p class="when">Tue · 11:30</p><h2>Cold starts are a product decision</h2><p class="state">Summary ready</p></article>
+  <article class="stub"><p class="when">Tue · 09:00</p><h2>Keynote: the next ten years of infrastructure</h2><p class="state">Summary ready</p></article>
+  <article class="stub"><p class="when">Mon · 16:00</p><h2>Testing agents without a crystal ball</h2><p class="state">Summary ready</p></article>
+</div>
+</body>
+</html>

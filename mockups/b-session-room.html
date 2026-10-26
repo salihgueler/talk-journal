@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Option B: Session room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0C0C0C; --fg: #E9ECEE; --accent: #FF7511; --fg-muted: #8A8F93;
+    --fs-display: clamp(6rem, 18vw, 16rem); --fs-h2: 1.25rem; --fs-body: 1.0625rem; --fs-small: .8125rem;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  ::selection { background: var(--accent); color: var(--bg); }
+  body { background: var(--bg); color: var(--fg); font: 400 var(--fs-body)/1.55 Figtree, sans-serif; min-height: 100vh; }
+  .mono { font-family: "JetBrains Mono", monospace; font-size: var(--fs-small); letter-spacing: .06em; text-transform: uppercase; }
+  header { display: flex; justify-content: space-between; padding: 24px 40px; color: var(--fg-muted); }
+  header b { color: var(--fg); }
+  .stage { display: grid; grid-template-columns: 1.3fr 1fr; gap: 0 56px; padding: 0 40px; }
+  .left { padding-top: 8px; }
+  .title { font-size: 1.5rem; font-weight: 500; max-width: 26ch; }
+  .time { font-family: Anton, sans-serif; font-size: var(--fs-display); line-height: .85; letter-spacing: -.02em; margin: 24px 0 8px; font-variant-numeric: tabular-nums; }
+  .time span { color: var(--accent); }
+  .wave { display: flex; align-items: center; gap: 4px; height: 64px; margin: 24px 0 32px; }
+  .wave i { width: 6px; background: var(--fg); border-radius: 3px; animation: lvl 1.1s ease-in-out infinite; }
+  @keyframes lvl { 50% { transform: scaleY(.35); } }
+  .controls { display: flex; gap: 16px; align-items: center; }
+  .stop { background: var(--accent); color: var(--bg); border: 0; padding: 18px 36px; font: 700 1.0625rem Figtree, sans-serif; cursor: pointer; }
+  .stop:focus-visible, textarea:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+  .controls .mono { color: var(--fg-muted); }
+  .right { border-left: 1px solid #262626; padding-left: 40px; display: flex; flex-direction: column; height: calc(100vh - 90px); }
+  .right h2 { font-size: var(--fs-h2); font-weight: 700; margin-bottom: 16px; }
+  .feed { flex: 1; overflow: hidden; mask-image: linear-gradient(transparent, #000 30%); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; }
+  .feed p { color: var(--fg-muted); max-width: 52ch; }
+  .feed p:last-child { color: var(--fg); font-size: 1.25rem; }
+  .feed .note { color: var(--accent); border-left: 3px solid var(--accent); padding-left: 14px; }
+  textarea { margin: 24px 0 32px; width: 100%; min-height: 96px; background: #161616; color: var(--fg); border: 1px solid #333; padding: 16px; font: inherit; caret-color: var(--accent); resize: none; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="mono"><b>Talk journal</b><span>Room 2 · Talk 15 of the week</span><span>All talks · Sign out</span></header>
+<div class="stage">
+  <section class="left">
+    <p class="title">Event-driven systems that let you sleep</p>
+    <p class="time" aria-label="Recording time 18 minutes 42 seconds">18<span>:</span>42</p>
+    <div class="wave" aria-hidden="true"></div>
+    <div class="controls">
+      <button class="stop">Stop and summarize</button>
+      <span class="mono">● Recording · MacBook microphone</span>
+    </div>
+  </section>
+  <section class="right">
+    <h2>Live transcript</h2>
+    <div class="feed">
+      <p>So the first rule we wrote down was that every consumer has to be safe to run twice.</p>
+      <p class="note">17:41 · Page on message age, not queue depth. Check our alarms Monday.</p>
+      <p>We stopped paging on queue depth and started paging on message age, because depth spikes are normal on a Monday morning.</p>
+      <p>The dead-letter queue is not a trash can. Somebody owns it, and it has its own dashboard.</p>
+      <p>And the last thing, which took us a year to learn, is that retries need a budget</p>
+    </div>
+    <label class="mono" for="n" style="color:var(--fg-muted)">Note at 18:42</label>
+    <textarea id="n" placeholder="Type a note. Enter pins it to this moment."></textarea>
+  </section>
+</div>
+<script>
+  const w = document.querySelector('.wave');
+  for (let i = 0; i < 48; i++) {
+    const b = document.createElement('i');
+    b.style.height = (14 + Math.abs(Math.sin(i * 1.7)) * 50) + 'px';
+    b.style.animationDelay = (i % 7) * -0.15 + 's';
+    w.appendChild(b);
+  }
+</script>
+</body>
+</html>
