@@ -28,7 +28,8 @@
     "typegen": "tsx aws-blocks/scripts/typegen.ts",
     "destroy": "tsx aws-blocks/scripts/destroy.ts",
     "test:e2e": "tsx -C browser test/e2e.test.ts",
-    "vendorize": "blocks-vendorize"
+    "vendorize": "blocks-vendorize",
+    "sandbox:deploy": "tsx aws-blocks/scripts/sandbox.ts --deploy-only"
   },
   "dependencies": {
     "@aws-blocks/blocks": "*",
