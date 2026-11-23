@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api } from 'aws-blocks';
+import { api } from 'cdk-blocks';
 import { go, href } from '../router';
 import { duration, when } from '../lib/format';
 import { useTalkUpdates } from '../lib/useTalkUpdates';

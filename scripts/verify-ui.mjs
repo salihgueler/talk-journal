@@ -21,7 +21,7 @@ const browser = await chromium.launch({
 /** JSON-RPC call through the page so it carries the session cookie (test seeding only). */
 async function rpc(page, method, params) {
   return page.evaluate(async ({ method, params }) => {
-    const res = await fetch('/aws-blocks/api', {
+    const res = await fetch('/cdk-blocks/api', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', method, params, id: Date.now() }),

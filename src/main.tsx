@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { injectTheme } from '@aws-blocks/blocks/theme';
+import { injectTheme } from 'aws-cdk-blocks/theme';
 import '@fontsource/anton/400.css';
 import '@fontsource-variable/figtree';
 import '@fontsource/jetbrains-mono/400.css';

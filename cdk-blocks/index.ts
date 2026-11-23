@@ -6,29 +6,49 @@
  * queues a background job that asks the summarizer Agent for takeaways. The
  * job pings the user's open tabs over Realtime when the summary is ready.
  *
- * Building Blocks: AuthBasic, DistributedTable, FileBucket, AsyncJob, Agent,
- * Realtime. All of them run as local mocks under `npm run dev`.
+ * Building Blocks: Auth, KVStore, FileBucket, AsyncJob, Agent, Realtime.
+ * All of them run as local mocks under `npm run dev`.
  */
 import {
   Agent,
   ApiError,
   ApiNamespace,
   AsyncJob,
-  AuthBasic,
+  Auth,
   BedrockModels,
-  DistributedTable,
   FileBucket,
+  KVStore,
   OllamaModels,
   Realtime,
   Scope,
-} from '@aws-blocks/blocks';
+} from 'aws-cdk-blocks';
 import { z } from 'zod';
 
 const scope = new Scope('talk-journal');
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
-const auth = new AuthBasic(scope, 'auth', {
-  passwordPolicy: { minLength: 8 },
+// Migrated from AuthBasic (same id). AuthBasic users cannot move to Auth's
+// Cognito pool, so everyone signs up again after the first deploy (see
+// MIGRATION.md, "AuthBasic", in @aws-cdk-blocks/bb-auth). Sign-up confirms the
+// email with a 6-digit code; Cognito's default sender caps that at 50 emails a
+// day. The policy and session length match AuthBasic: no required character
+// classes, 24-hour sessions. Keep this config unchanged for the first deploy,
+// then commit the baseline it writes under cdk-blocks/baselines/.
+const auth = new Auth(scope, 'auth', {
+  emailPassword: {
+    passwordPolicy: { minLength: 8, requireUppercase: false, requireLowercase: false, requireDigits: false, requireSymbols: false },
+  },
+  session: {
+    ttlSeconds: 86_400,
+  },
+  // The sign-in form asks for an email, as it did with AuthBasic. The default
+  // ['username', 'email'] makes email an alias and refuses an email-shaped
+  // username. Fixed once the pool exists, so it ships in the first deploy.
+  users: { signInWith: ['email'] },
+  // Local development only: on AWS, Cognito emails the code and this never runs.
+  codeDelivery: async (username, code, purpose) => {
+    console.log(`[auth] ${purpose} code for ${username}: ${code}`);
+  },
 });
 export const authApi = auth.createApi();
 
@@ -62,10 +82,15 @@ const talkSchema = z.object({
 });
 type Talk = z.infer<typeof talkSchema>;
 
-const talks = new DistributedTable(scope, 'talks', {
+const talks = new KVStore(scope, 'talks', {
   schema: talkSchema,
   key: { partitionKey: 'userId', sortKey: 'talkId' },
 });
+
+/** KVStore takes the key separately from the value. */
+function saveTalk(talk: Talk) {
+  return talks.put({ userId: talk.userId, talkId: talk.talkId }, talk);
+}
 
 const recordings = new FileBucket(scope, 'recordings');
 
@@ -131,16 +156,17 @@ const summarize = new AsyncJob(scope, 'summarize', {
       if (talk.transcript.length === 0 && talk.notes.length === 0) {
         throw new Error('Nothing to summarize: no transcript or notes were saved.');
       }
-      const result = await summarizer.stream(promptFor(talk));
+      // inferenceOnly agents need the owner's id; it scopes the session to them.
+      const result = await summarizer.stream(promptFor(talk), { userId });
       const done = await result.complete();
       const text = done.type === 'done' ? (done.text ?? '').trim() : '';
       if (!text) throw new Error('The model returned no summary.');
       const { error: _previousError, ...clean } = talk;
-      await talks.put({ ...clean, status: 'ready', summary: text });
+      await saveTalk({ ...clean, status: 'ready', summary: text });
       await rt.publish('talks', userId, { talkId, status: 'ready' });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : 'Summary failed.';
-      await talks.put({ ...talk, status: 'failed', error: message.slice(0, 300) });
+      await saveTalk({ ...talk, status: 'failed', error: message.slice(0, 300) });
       await rt.publish('talks', userId, { talkId, status: 'failed' });
     }
   },
@@ -190,12 +216,14 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
   /** Realtime channel for status changes on this user's talks. */
   async watchTalks() {
     const user = await auth.requireAuth(context);
-    return rt.getChannel('talks', user.userId);
+    // `principal` binds the handle's tokens to this user.
+    return rt.getChannel('talks', user.userId, { principal: user.userId });
   },
 
   async listTalks() {
     const user = await auth.requireAuth(context);
-    const list = await Array.fromAsync(talks.query({ where: { userId: { equals: user.userId } } }));
+    const entries = await Array.fromAsync(talks.query({ where: { userId: { equals: user.userId } } }));
+    const list = entries.map((e) => e.value);
     return list.sort((a, b) => b.startedAt - a.startedAt).map(summaryOf);
   },
 
@@ -224,7 +252,7 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
       transcript: [],
       notes: [],
     };
-    await talks.put(talk);
+    await saveTalk(talk);
     return { talkId };
   },
 
@@ -238,7 +266,7 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
     const user = await auth.requireAuth(context);
     const talk = await ownTalk(user.userId, talkId);
     if (talk.status !== 'recording') return { saved: false };
-    await talks.put({
+    await saveTalk({
       ...talk,
       durationSec: Math.max(0, durationSec),
       transcript: sanitizeSegments(transcript),
@@ -273,7 +301,7 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
       ? (audioType as AudioType)
       : null;
     const { summary: _oldSummary, error: _oldError, ...base } = talk;
-    await talks.put({
+    await saveTalk({
       ...base,
       durationSec: Math.max(0, durationSec),
       transcript: sanitizeSegments(transcript),
@@ -292,7 +320,7 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
     const talk = await ownTalk(user.userId, talkId);
     if (talk.status === 'recording') throw new ApiError('Stop the recording first', 409, { name: 'StillRecording' });
     const { error: _oldError, ...base } = talk;
-    await talks.put({ ...base, status: 'summarizing' });
+    await saveTalk({ ...base, status: 'summarizing' });
     await summarize.submit({ userId: user.userId, talkId });
     return { status: 'summarizing' as const };
   },
@@ -302,7 +330,7 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
     const talk = await ownTalk(user.userId, talkId);
     const cleanTitle = cleanText(title, MAX_TITLE);
     if (!cleanTitle) throw new ApiError('Give the talk a title', 400, { name: 'TitleRequired' });
-    await talks.put({ ...talk, title: cleanTitle });
+    await saveTalk({ ...talk, title: cleanTitle });
     return { title: cleanTitle };
   },
 

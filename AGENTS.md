@@ -2,10 +2,10 @@
 
 ## Quick Reference
 
-- **Backend:** `aws-blocks/index.ts` — APIs, auth, data models
-- **Frontend:** `src/` — imports backend APIs via `import { api } from 'aws-blocks'`
+- **Backend:** `cdk-blocks/index.ts` — APIs, auth, data models
+- **Frontend:** `src/` — imports backend APIs via `import { api } from 'cdk-blocks'`
 - **Tests:** `test/e2e.test.ts` — run with `npm run test:e2e`
-- **AWS Blocks docs** ship inside the `@aws-blocks/blocks` package. Find the docs folder once: `node -p "require('path').dirname(require.resolve('@aws-blocks/blocks/docs/README.md'))"` (fallback: `node_modules/@aws-blocks/blocks/docs`). Read everything relative to it: `README.md` (dev guide + catalog + decision tree — start here), then `<block>/README.md`, plus `<block>/API.md` and `<block>/DESIGN.md` where present.
+- **AWS Blocks docs** ship inside the `aws-cdk-blocks` package. Find the docs folder once: `node -p "require('path').dirname(require.resolve('aws-cdk-blocks/docs/README.md'))"` (fallback: `node_modules/aws-cdk-blocks/docs`). Read everything relative to it: `README.md` (dev guide + catalog + decision tree — start here), then `<block>/README.md`, plus `<block>/API.md` and `<block>/DESIGN.md` where present.
 
 ## Framework model
 
@@ -13,16 +13,16 @@ These are the load-bearing facts about how a Blocks app fits together. Knowing t
 
 ### Backend defines APIs; the frontend imports the same names as a typed client
 
-- The backend (`aws-blocks/index.ts`) declares each API with `new ApiNamespace(scope, '<name>', (context) => ({ ...methods }))`, and auth with `auth.createApi()`. You `export` them (e.g. `export const api = …`, `export const authApi = auth.createApi()`).
-- The frontend imports those **same export names** from `'aws-blocks'`:
+- The backend (`cdk-blocks/index.ts`) declares each API with `new ApiNamespace(scope, '<name>', (context) => ({ ...methods }))`, and auth with `auth.createApi()`. You `export` them (e.g. `export const api = …`, `export const authApi = auth.createApi()`).
+- The frontend imports those **same export names** from `'cdk-blocks'`:
 
   ```ts
-  import { api, authApi } from 'aws-blocks';
+  import { api, authApi } from 'cdk-blocks';
   const todos = await api.listTodos();          // typed, awaited call
   ```
 
-  At runtime that import resolves to an auto-generated **client proxy** (`aws-blocks/client.js`), not the server module — the types come from your backend, the transport is injected. **The JSON-RPC transport is invisible: never build request payloads by hand or `fetch()` the API directly** (only for one-off connectivity troubleshooting — see **Calling the API directly** below). Just import the namespace and call the method.
-- **Pitfall:** do not `import ... from '../aws-blocks/index.ts'` in a script/test to call the API — that gives you the *server* definition object, which behaves differently from the client. Import from `'aws-blocks'` (the package name) so you get the client, exactly as `src/` does.
+  At runtime that import resolves to an auto-generated **client proxy** (`cdk-blocks/client.js`), not the server module — the types come from your backend, the transport is injected. **The JSON-RPC transport is invisible: never build request payloads by hand or `fetch()` the API directly** (only for one-off connectivity troubleshooting — see **Calling the API directly** below). Just import the namespace and call the method.
+- **Pitfall:** do not `import ... from '../cdk-blocks/index.ts'` in a script/test to call the API — that gives you the *server* definition object, which behaves differently from the client. Import from `'cdk-blocks'` (the package name) so you get the client, exactly as `src/` does.
 
 ### Methods are namespaced
 
@@ -33,15 +33,15 @@ A call is always `namespace.method(...)` — e.g. `api.createTodo(title)`, `api.
 An auth Building Block supplies the backend only. The frontend must let a user sign in.
 
 - On the backend, call `await auth.requireAuth(context)` at the top of each protected method. It throws when the user is not signed in.
-- On the frontend, use these parts from `@aws-blocks/blocks/ui`. Attach them the way your frontend attaches DOM elements.
+- On the frontend, use these parts from `aws-cdk-blocks/ui`. Attach them the way your frontend attaches DOM elements.
   - `Authenticator(authApi)`: an element with the sign-in, sign-up and confirm forms.
   - `AuthenticatedContent(authApi, render, fallback?)`: shows `render(user)` for a signed-in user and `fallback` for a signed-out user.
   - `onAuthChange(authApi, callback)`: calls `callback(user)` when the session changes. Use it when you render the content yourself.
-- `AuthBasic` without a `codeDelivery` config signs the user in at sign-up. It has no email confirmation step.
+- `Auth` confirms the email with a 6-digit code at sign-up. Locally the code goes to `codeDelivery` and to `.cdk-blocks/local/data/`; tests read it with `getLastAuthCode` from `aws-cdk-blocks/utils`.
 
 When the app is complete, a signed-out user reaches the sign-in form from the first page, the protected content appears after sign-in, and it is hidden again after sign-out.
 
-`Authenticator` emits stable testids. For `AuthBasic` and `AuthCognito` the fields are `authenticator-username` / `authenticator-password` and the actions `authenticator-action-signIn` / `authenticator-action-signUp` / `authenticator-submit`. `CUSTOMIZING-AUTH-UI.md` is the full contract; OIDC and federated actions carry a provider suffix, e.g. `authenticator-action-signIn:google`.
+`Authenticator` emits stable testids. For `Auth` email + password the fields are `authenticator-username` / `authenticator-password` and the actions `authenticator-action-signIn` / `authenticator-action-signUp` / `authenticator-submit`. `CUSTOMIZING-AUTH-UI.md` is the full contract; OIDC and federated actions carry a provider suffix, e.g. `authenticator-action-signIn:google`.
 
 ### The deployed frontend finds the backend on its own
 
@@ -50,8 +50,8 @@ You do **not** wire an API URL into the frontend. The imported client resolves t
 ### Minimal end-to-end example
 
 ```ts
-// aws-blocks/index.ts (backend)
-import { ApiNamespace, Scope } from '@aws-blocks/blocks';
+// cdk-blocks/index.ts (backend)
+import { ApiNamespace, Scope } from 'aws-cdk-blocks';
 const scope = new Scope('my-app');
 export const api = new ApiNamespace(scope, 'api', (context) => ({
   async ping(name: string) { return { message: `hi ${name}` }; },
@@ -60,13 +60,13 @@ export const api = new ApiNamespace(scope, 'api', (context) => ({
 
 ```ts
 // src/index.ts (frontend)
-import { api } from 'aws-blocks';
+import { api } from 'cdk-blocks';
 const res = await api.ping('world');   // { message: 'hi world' }
 ```
 
 ## Workflow
 
-1. Make changes to backend (`aws-blocks/index.ts`) or frontend (`src/`)
+1. Make changes to backend (`cdk-blocks/index.ts`) or frontend (`src/`)
 2. Test with `npm run test:e2e` — starts a dev server automatically if one isn't running
 3. For faster iteration, keep one dev server running and rerun tests against it:
    - Start `npm run dev` as a background process — use your harness's background-process feature if it has one, otherwise `npm run dev &`.
@@ -76,15 +76,15 @@ const res = await api.ping('world');   // { message: 'hi world' }
 
 ### Calling the API directly (troubleshooting only)
 
-If you do need to hit the API without the typed client (e.g. checking a deployed app without a browser): **every namespace shares one endpoint**, `POST <origin>/aws-blocks/api` (locally `http://localhost:3000/aws-blocks/api`). The namespace goes in the JSON-RPC `method` field, not the URL: there are no per-namespace paths like `/aws-blocks/authApi`, and anything after `/aws-blocks/api` in the path is ignored. The namespace is the **exported variable name** in `aws-blocks/index.ts` (`export const api = …` → `api`), not the 2nd `ApiNamespace` argument.
+If you do need to hit the API without the typed client (e.g. checking a deployed app without a browser): **every namespace shares one endpoint**, `POST <origin>/cdk-blocks/api` (locally `http://localhost:3000/cdk-blocks/api`). The namespace goes in the JSON-RPC `method` field, not the URL: there are no per-namespace paths like `/cdk-blocks/authApi`, and anything after `/cdk-blocks/api` in the path is ignored. The namespace is the **exported variable name** in `cdk-blocks/index.ts` (`export const api = …` → `api`), not the 2nd `ApiNamespace` argument.
 
 ```bash
-curl -X POST http://localhost:3000/aws-blocks/api \
+curl -X POST http://localhost:3000/cdk-blocks/api \
   -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","method":"api.<yourMethod>","params":[],"id":1}'
 ```
 
-- `method` is `"<exportName>.<method>"` — use a method your `aws-blocks/index.ts` actually defines. If the app exports `authApi = auth.createApi()`, auth calls are `"authApi.getAuthState"` etc. A wrong name returns `-32601 Method not found` listing the available namespaces.
+- `method` is `"<exportName>.<method>"` — use a method your `cdk-blocks/index.ts` actually defines. If the app exports `authApi = auth.createApi()`, auth calls are `"authApi.getAuthState"` etc. A wrong name returns `-32601 Method not found` listing the available namespaces.
 - `params` is a positional array.
 - Errors return HTTP `200` with an `{"error":{...}}` body — check the body, not the status.
 - Auth is an `HttpOnly` session cookie: save it on sign-in with `curl -c cookies.txt` and resend it with `-b cookies.txt`.
@@ -93,7 +93,7 @@ curl -X POST http://localhost:3000/aws-blocks/api \
 ## Rules
 
 - **Use Building Blocks** for all persistence and cloud abstractions — never local files, in-memory arrays, or local databases.
-- **To store data, reach for a storage Building Block** — `KVStore` for key–value, `DistributedTable` for a queryable table (rows + indexes). Both are constructed with a `Scope` and used inside your API methods; read their `README.md`/`API.md` (see the docs pointer above) for the exact API. The full catalog (auth, files, realtime, email, scheduled/async work, …) is in the docs `README.md`.
+- **To store data, reach for a storage Building Block** — `KVStore` for key–value data and queryable tables (`key`, `indexes`). It is constructed with a `Scope` and used inside your API methods; read their `README.md`/`API.md` (see the docs pointer above) for the exact API. The full catalog (auth, files, realtime, email, scheduled/async work, …) is in the docs `README.md`.
 - **The framework model above covers the common path.** Read a block's own docs (`README.md`, then `API.md` / `DESIGN.md` where present) when you need a block's specific API surface — not every block has all three, so a missing file is not an error (see the **AWS Blocks docs** bullet for where the docs folder lives).
 
 ## Deploying (requires AWS credentials)
@@ -110,4 +110,4 @@ On success `npm run deploy` prints one machine-readable line last — `BLOCKS_DE
 
 If you will immediately self-test the frontend, add `npm run deploy -- --wait-live`: it holds the `BLOCKS_DEPLOYED` line until the new build is actually being served through CloudFront, so a request issued right after the signal returns the new asset rather than a stale cached bundle. Without it, the signal fires as soon as the deploy process exits, which can be a few seconds before the edge finishes serving the new build. Tune the budget with `--wait-live-timeout=<seconds>` (default 180); if it can't confirm within the budget it says so and exits non-zero instead of printing the signal.
 
-**Stack naming.** The deploy scripts name stacks from `stackId` in `.blocks/config.json` (generated at scaffold time, e.g. `my-app-a3x9kf`): production is `<stackId>-prod`, sandbox is `<stackId>-<username>-<random>`. Use these names when inspecting stacks (e.g. `aws cloudformation describe-stacks --stack-name <stackId>-prod`). To rename, edit `stackId`; for computed names, edit `aws-blocks/index.cdk.ts`.
+**Stack naming.** The deploy scripts name stacks from `stackId` in `.cdk-blocks/config.json` (generated at scaffold time, e.g. `my-app-a3x9kf`): production is `<stackId>-prod`, sandbox is `<stackId>-<username>-<random>`. Use these names when inspecting stacks (e.g. `aws cloudformation describe-stacks --stack-name <stackId>-prod`). To rename, edit `stackId`; for computed names, edit `cdk-blocks/index.cdk.ts`.

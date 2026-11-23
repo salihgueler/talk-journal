@@ -9,7 +9,7 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-No AWS account is needed for local development. Every Building Block runs as a local mock and saves its data to `.bb-data/` (delete the folder to start over).
+No AWS account is needed for local development. Every Building Block runs as a local mock and saves its data to `.cdk-blocks/local/data/` (delete the folder to start over).
 
 The summary comes from the Agent Building Block. Locally it uses `llama3.1:8b` through [Ollama](https://ollama.com/) when Ollama is running (`ollama pull llama3.1:8b`), and falls back to the Agent's canned mock reply when it is not.
 
@@ -17,8 +17,8 @@ The summary comes from the Agent Building Block. Locally it uses `llama3.1:8b` t
 
 | Feature | Building Block |
 |---|---|
-| Sign in | AuthBasic |
-| Talks, transcripts and notes | DistributedTable |
+| Sign in | Auth |
+| Talks, transcripts and notes | KVStore |
 | Audio recordings | FileBucket (the browser uploads straight to a short-lived link) |
 | Summary runs after you press stop | AsyncJob |
 | The model that writes the summary | Agent (`inferenceOnly`) |
@@ -26,7 +26,7 @@ The summary comes from the Agent Building Block. Locally it uses `llama3.1:8b` t
 
 The live transcript uses the browser's Web Speech API, so it depends on the browser: Chrome and Edge support it, Firefox does not. Audio still records everywhere, and notes always work.
 
-- `aws-blocks/index.ts` is the whole backend.
+- `cdk-blocks/index.ts` is the whole backend.
 - `src/pages/` holds the three screens: talk list, recorder, talk view.
 - `src/lib/mic.ts` and `src/lib/speech.ts` wrap the microphone and speech recognition.
 
@@ -53,5 +53,5 @@ Deploying needs AWS credentials. In AWS the summary uses Amazon Bedrock (`Bedroc
 ## Things to know
 
 - Ask a speaker before you record them. The app does not ask for you.
-- AuthBasic signs a user in at sign-up with no email confirmation. Use AuthCognito if you need verified emails or MFA.
+- Auth confirms the email with a 6-digit code at sign-up. Locally the code is printed by the dev server; deployed, Cognito emails it (at most 50 emails a day with its default sender).
 - Long talks produce long transcripts, which means more model input per summary.

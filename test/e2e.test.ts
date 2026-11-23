@@ -7,8 +7,8 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
-import { installCookieJar, isServerRunning } from '@aws-blocks/blocks/utils';
-import type { api as ApiType, authApi as AuthApiType } from 'aws-blocks';
+import { getLastAuthCode, installCookieJar, isServerRunning } from 'aws-cdk-blocks/utils';
+import type { api as ApiType, authApi as AuthApiType } from 'cdk-blocks';
 
 // npm is npm.cmd on Windows, which spawn won't resolve without a shell.
 const isWin = process.platform === 'win32';
@@ -20,8 +20,9 @@ let server: ChildProcess | null = null;
 let api: typeof ApiType;
 let authApi: typeof AuthApiType;
 
-const serverPort = 3000;
-const readinessUrl = `http://localhost:${serverPort}/.blocks-sandbox/config.json`;
+// E2E_PORT picks another port when 3000 is taken by something else.
+const serverPort = Number(process.env.E2E_PORT ?? 3000);
+const readinessUrl = `http://127.0.0.1:${serverPort}/.blocks-sandbox/config.json`;
 const user = `e2e-${Date.now()}@example.com`;
 const password = 'TestPass123!';
 
@@ -29,7 +30,7 @@ const password = 'TestPass123!';
 
 test.before(async () => {
   if (!await isServerRunning(serverPort)) {
-    server = spawn('npm', ['run', 'dev:server'], {
+    server = spawn('npm', ['run', 'dev:server', '--', '--port', String(serverPort), '--frontend-port', String(serverPort + 100)], {
       cwd: process.cwd(),
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: !isWin,
@@ -40,7 +41,7 @@ test.before(async () => {
     await setTimeout(2000);
   }
 
-  const mod = await import('aws-blocks');
+  const mod = await import('cdk-blocks');
   api = mod.api;
   authApi = mod.authApi;
 
@@ -82,8 +83,16 @@ test('auth: signed-out callers are rejected', async () => {
   await assert.rejects(() => api.listTalks());
 });
 
-test('auth: sign up signs the user in', async () => {
-  const state = await authApi.setAuthState({ action: 'signUp', username: user, password });
+/** Auth confirms the email with a code before it signs the user in. */
+async function signUp(username: string) {
+  await authApi.setAuthState({ action: 'signUp', username, password });
+  const code = await getLastAuthCode(username);
+  await authApi.setAuthState({ action: 'confirmSignUp', username, code });
+  return authApi.setAuthState({ action: 'autoSignIn', username });
+}
+
+test('auth: sign up, confirm and sign in', async () => {
+  const state = await signUp(user);
   assert.strictEqual(state.state, 'signedIn');
 });
 
@@ -155,7 +164,7 @@ test('talks: rename and delete', async () => {
 test('talks: another user cannot read my talk', async () => {
   const { talkId } = await api.startTalk('Private talk', '');
   await authApi.setAuthState({ action: 'signOut' });
-  await authApi.setAuthState({ action: 'signUp', username: `other-${Date.now()}@example.com`, password });
+  await signUp(`other-${Date.now()}@example.com`);
   await assert.rejects(() => api.getTalk(talkId));
   await assert.rejects(() => api.deleteTalk(talkId));
   await authApi.setAuthState({ action: 'signOut' });

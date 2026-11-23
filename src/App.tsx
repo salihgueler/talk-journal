@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { authApi } from 'aws-blocks';
-import { Authenticator, onAuthChange } from '@aws-blocks/blocks/ui';
+import { authApi } from 'cdk-blocks';
+import { Authenticator, onAuthChange } from 'aws-cdk-blocks/ui';
 import { href, routeKey, useRoute } from './router';
 import { Home } from './pages/Home';
 import { Recorder } from './pages/Recorder';
