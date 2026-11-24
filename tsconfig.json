@@ -19,6 +19,6 @@
     "src/**/*",
     "aws-blocks/**/*",
     "test/**/*",
-    ".blocks/**/*.d.ts"
+    ".cdk-blocks/**/*.d.ts"
   ]
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { api } from 'aws-blocks';
+import { api } from 'cdk-blocks';
 import { go, href } from '../router';
 import { clock } from '../lib/format';
 import { startMic, type MicSession } from '../lib/mic';

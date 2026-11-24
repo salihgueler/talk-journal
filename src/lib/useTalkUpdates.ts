@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { api } from 'aws-blocks';
+import { api } from 'cdk-blocks';
 
 type Status = 'recording' | 'summarizing' | 'ready' | 'failed';
 
