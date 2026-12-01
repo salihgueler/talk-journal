@@ -43,15 +43,28 @@ The two `scripts/` checks need `npm run dev` running and Google Chrome installed
 
 ## Deploy
 
+The app deploys in two parts. The backend is a CDK Blocks stack (`talk-journal-4e3a42-prod`, us-east-1). The web app is the Amplify Gen 3 app `talk-journal` (us-east-2), live at https://talk-journal.amplify.app.
+
 ```bash
-npm run sandbox      # your own test environment in AWS
-npm run deploy       # long-lived environment
+npm run sandbox      # your own test environment in AWS (backend only, frontend stays local)
+npm run deploy       # production backend; writes .cdk-blocks-sandbox/config.production.json
+npm run deploy:web   # builds dist/ with the production API URL and deploys it to Amplify production
 ```
+
+Run `npm run deploy` before `npm run deploy:web` the first time: the web build reads the API URL from `.cdk-blocks-sandbox/config.production.json` (or from `TALK_JOURNAL_API_URL`) and writes it to `dist/blocks-config.json`. `amplify.jsonc` serves that file at `/.blocks-sandbox/config.json`, where the CDK Blocks client looks for it. `deploy:web` uploads only `dist/` (about 600 KB).
+
+The browser calls the API on another origin (`*.execute-api.amazonaws.com`), so:
+
+- `cdk-blocks/web-origins.ts` lists the Amplify origin. It goes into the API's CORS allowlist and the recordings bucket's CORS rule (the browser uploads recordings to presigned S3 URLs). Add an origin there and run `npm run deploy` when the app gets a custom domain.
+- The Auth session cookie is set with `session.crossDomain: true` (`SameSite=None; Secure; Partitioned`). Browsers that block all third-party cookies, Safari among them by default, may not keep the session.
+
+`node scripts/verify-live.mjs https://talk-journal.amplify.app <dir>` (with `USER_POOL_ID` set) checks the live app in Chrome: sign-up, sign-in, a recording with a fake microphone, the summary and its Realtime update.
 
 Deploying needs AWS credentials. In AWS the summary uses Amazon Bedrock (`BedrockModels.FAST`), so each summary costs model tokens.
 
 ## Things to know
 
 - Ask a speaker before you record them. The app does not ask for you.
+- In the current AWS account an automated security mitigation turned self sign-up off on the deployed user pool (`AllowAdminCreateUserOnly: true`), so "Create account" answers "Not authorized". Create users with `aws cognito-idp admin-create-user`, or deploy to an account where open sign-up is allowed.
 - Auth confirms the email with a 6-digit code at sign-up. Locally the code is printed by the dev server; deployed, Cognito emails it (at most 50 emails a day with its default sender).
 - Long talks produce long transcripts, which means more model input per summary.

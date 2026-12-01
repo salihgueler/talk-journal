@@ -7,4 +7,5 @@ cdk-blocks/client.js
 cdk-blocks/blocks.spec.json
 .bb-data/
 .cdk-blocks/local/
+.cdk-blocks/deploy-history.jsonl
 .hosting/
