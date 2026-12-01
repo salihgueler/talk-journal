@@ -31,6 +31,7 @@
     "destroy": "cdk-blocks destroy",
     "test:e2e": "tsx -C browser test/e2e.test.ts",
     "vendorize": "blocks-vendorize",
+    "catalog:fetch": "node scripts/fetch-catalog.mjs",
     "sandbox:deploy": "cdk-blocks sandbox deploy",
     "docs": "cdk-blocks docs",
     "docs:search": "cdk-blocks docs --search",

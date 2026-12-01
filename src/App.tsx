@@ -5,6 +5,7 @@ import { href, routeKey, useRoute } from './router';
 import { Home } from './pages/Home';
 import { Recorder } from './pages/Recorder';
 import { TalkView } from './pages/TalkView';
+import { Sessions } from './pages/Sessions';
 
 type User = { username: string; userId: string };
 
@@ -112,6 +113,7 @@ export function App() {
   let page: ReactNode;
   if (route.name === 'record') page = <Recorder key={route.talkId} talkId={route.talkId} />;
   else if (route.name === 'talk') page = <TalkView key={route.talkId} talkId={route.talkId} />;
+  else if (route.name === 'sessions') page = <Sessions />;
   else page = <Home />;
 
   return (
@@ -121,6 +123,7 @@ export function App() {
         <a className="brand" href={href({ name: 'home' })}>Talk journal</a>
         <nav aria-label="Account">
           <a href={href({ name: 'home' })} aria-current={route.name === 'home' ? 'page' : undefined}>All talks</a>
+          <a href={href({ name: 'sessions' })} aria-current={route.name === 'sessions' ? 'page' : undefined}>Pick sessions</a>
           <span className="muted who" title={user.username}>{user.username}</span>
           <button type="button" className="link-button" onClick={signOut}>Sign out</button>
         </nav>

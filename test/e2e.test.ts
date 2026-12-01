@@ -172,3 +172,114 @@ test('talks: another user cannot read my talk', async () => {
   const mine = await api.getTalk(talkId);
   assert.strictEqual(mine.title, 'Private talk');
 });
+
+// ─── Session picks ───────────────────────────────────────────────────────────
+
+/** Same shape as data/catalog.json from the AWS Events API. */
+function fakeSession(sessionId: string, abbreviation: string, title: string, abstract: string, topics: string[], services: string[]) {
+  return {
+    sessionId, abbreviation, title, abstract, topics, services,
+    type: 'Breakout session', level: '300 – Advanced', features: ['Lecture-style'],
+    speakers: [{ name: 'Ana Silva' }], venue: 'MGM Grand', room: 'Level 3 | Premier 318',
+    sessionTime: { date: '2026-12-03', time: '16:00', length: '60' },
+    isAllDaySession: false, isReservable: false,
+  };
+}
+
+const fakeCatalog: Record<string, unknown>[] = [
+  fakeSession('s1', 'CMP301', 'Lambda cold starts in depth', 'Tune Lambda functions and SnapStart for latency.', ['Serverless'], ['AWS Lambda']),
+  fakeSession('s2', 'CMP302', 'Lambda SnapStart for Java', 'Faster Lambda startup with SnapStart.', ['Serverless'], ['AWS Lambda']),
+  fakeSession('s3', 'SVS303', 'Serverless event-driven design', 'Lambda, SQS and EventBridge patterns.', ['Serverless'], ['Amazon SQS']),
+  fakeSession('s4', 'STG201', 'Tape archives and cold storage', 'Long term storage tiers and retrieval.', ['Storage'], ['Amazon S3 Glacier']),
+  fakeSession('s5', 'STG202', 'Storage tiers for archives', 'Glacier retrieval and lifecycle rules.', ['Storage'], ['Amazon S3 Glacier']),
+  // A repeat of s1: same talk, another time slot. Rating s1 rules it out too.
+  fakeSession('s1r', 'CMP301-R', 'Lambda cold starts in depth', 'Tune Lambda functions and SnapStart for latency.', ['Serverless'], ['AWS Lambda']),
+  { sessionId: 'bad', abstract: 'No title, must be skipped.' },
+];
+
+async function waitForPicks(timeoutMs = 120_000) {
+  const end = Date.now() + timeoutMs;
+  while (Date.now() < end) {
+    const picks = await api.getPicks();
+    if (picks && picks.status !== 'working') return picks;
+    await setTimeout(500);
+  }
+  throw new Error('picks never finished');
+}
+
+test('picks: a new user has an empty catalog and no picks', async () => {
+  const counts = await api.ratingCounts();
+  assert.strictEqual(counts.sessions, 0);
+  assert.strictEqual(await api.getPicks(), null);
+});
+
+test('picks: import maps the catalog fields and skips rows without a title', async () => {
+  const result = await api.importCatalog(fakeCatalog);
+  assert.deepStrictEqual(result, { saved: 6, skipped: 1 });
+  const list = await api.listSessions('lambda', false);
+  assert.strictEqual(list.total, 6);
+  assert.strictEqual(list.matched, 3, 'search covers title, code and tags');
+  const first = list.sessions.find((s) => s.sessionId === 's1');
+  assert.ok(first);
+  assert.strictEqual(first.code, 'CMP301');
+  assert.strictEqual(first.startsAt, '2026-12-03T16:00');
+  assert.strictEqual(first.lengthMin, 60);
+  assert.strictEqual(first.room, 'MGM Grand | Level 3 | Premier 318');
+  assert.deepStrictEqual(first.speakers, ['Ana Silva']);
+  assert.ok(first.tags.includes('AWS Lambda') && first.tags.includes('Serverless'));
+  assert.ok(list.sessions.every((s) => s.rating === null));
+  await assert.rejects(() => api.importCatalog(Array.from({ length: 101 }, () => fakeCatalog[0])), 'batches are capped');
+});
+
+test('picks: recommending needs a liked session', async () => {
+  await assert.rejects(() => api.recommend());
+});
+
+test('picks: ratings set, change and clear', async () => {
+  await api.rateSession('s1', 'love');
+  await api.rateSession('s4', 'no');
+  assert.deepStrictEqual(await api.ratingCounts(), { sessions: 6, no: 1, yes: 0, love: 1 });
+  await api.rateSession('s4', 'yes');
+  await api.rateSession('s4', null);
+  assert.strictEqual((await api.ratingCounts()).no, 0);
+  await api.rateSession('s4', 'no');
+  await assert.rejects(() => api.rateSession('missing', 'yes'));
+  const unrated = await api.listSessions('', true);
+  assert.ok(unrated.sessions.every((s) => s.rating === null));
+  assert.strictEqual(unrated.matched, 4);
+});
+
+test('picks: recommendations exclude rated sessions and rank the Lambda talks first', async () => {
+  const queued = await api.recommend();
+  assert.strictEqual(queued.status, 'working');
+  const picks = await waitForPicks();
+  assert.strictEqual(picks.status, 'ready', `picks failed: ${picks.error ?? ''}`);
+  assert.ok(picks.picks.length > 0, 'at least one pick');
+  const ids = picks.picks.map((p) => p.sessionId);
+  const rated = (await api.listSessions('', false)).sessions.filter((s) => s.rating !== null).map((s) => s.sessionId);
+  assert.ok(ids.every((id) => !rated.includes(id)), 'rated sessions are never recommended');
+  assert.ok(!ids.includes('s1r'), 'a repeat of a rated talk is never recommended');
+  assert.strictEqual(new Set(ids).size, ids.length, 'no duplicates');
+  for (const p of picks.picks) {
+    assert.ok(p.reason.length > 0, 'every pick has a reason');
+    assert.ok(!p.reason.includes(p.code) && !p.reason.includes(p.title), `a reason never cites the pick itself: ${p.reason}`);
+  }
+  if (picks.source === 'fallback') assert.strictEqual(ids[0], 's2', 'word matching puts the closest talk first');
+});
+
+test('picks: another user sees none of my catalog, ratings or picks', async () => {
+  assert.ok((await api.ratingCounts()).sessions > 0, 'the owner does see data');
+  await authApi.setAuthState({ action: 'signOut' });
+  await signUp(`viewer-${Date.now()}@example.com`);
+  assert.deepStrictEqual(await api.ratingCounts(), { sessions: 0, no: 0, yes: 0, love: 0 });
+  assert.strictEqual(await api.getPicks(), null);
+  await assert.rejects(() => api.rateSession('s1', 'love'));
+  await authApi.setAuthState({ action: 'signOut' });
+  await authApi.setAuthState({ action: 'signIn', username: user, password });
+});
+
+test('picks: clearing the catalog removes sessions and picks', async () => {
+  const cleared = await api.clearCatalog();
+  assert.strictEqual(cleared.removed, 6);
+  assert.strictEqual(await api.getPicks(), null);
+});

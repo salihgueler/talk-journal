@@ -9,3 +9,4 @@ cdk-blocks/blocks.spec.json
 .cdk-blocks/local/
 .cdk-blocks/deploy-history.jsonl
 .hosting/
+data/
