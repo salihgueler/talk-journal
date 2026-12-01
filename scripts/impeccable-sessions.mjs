@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { readFileSync } from 'node:fs';
 import { getLastAuthCode } from 'aws-cdk-blocks/utils';
 
 const BASE = process.argv[2] ?? 'http://localhost:3000';
@@ -30,6 +31,23 @@ function scan(label) {
 const email = `imp-${Date.now()}@example.com`;
 const action = (name) => page.getByTestId(`authenticator-action-${name}`);
 await page.goto(BASE);
+if (process.env.EMAIL && process.env.PASSWORD_FILE) {
+  // An existing account with the catalog and ratings: refresh its picks and scan that state.
+  await action('signIn').getByTestId('authenticator-username').fill(process.env.EMAIL);
+  await action('signIn').getByTestId('authenticator-password').fill(readFileSync(process.env.PASSWORD_FILE, 'utf8').trim());
+  await action('signIn').getByTestId('authenticator-submit').click();
+  await page.getByRole('heading', { name: 'Which talk are you in?' }).waitFor({ timeout: 30000 });
+  await page.goto(`${BASE}/#/sessions`);
+  await page.getByRole('button', { name: /Find my picks|Refresh picks/ }).click();
+  await page.getByRole('button', { name: /Find my picks|Refresh picks/ }).waitFor({ timeout: 180000 });
+  await page.getByTestId('picks-list').locator('li.session').first().waitFor({ timeout: 30000 });
+  await page.waitForTimeout(900);
+  console.log('REASONS', JSON.stringify(await page.locator('.session-reason').allInnerTexts()));
+  scan('sessions, with picks (existing account)');
+  await browser.close();
+  console.log(`\nSTATES_WITH_FINDINGS ${failures}`);
+  process.exit(failures ? 2 : 0);
+}
 await page.getByRole('button', { name: 'Create an account' }).click();
 await action('signUp').getByTestId('authenticator-username').fill(email);
 await action('signUp').getByTestId('authenticator-password').fill('TestPass123!');

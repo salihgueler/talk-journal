@@ -427,7 +427,8 @@ function parsePicks(
   liked: Map<string, CatalogSession>,
   closest: (s: CatalogSession) => CatalogSession,
 ): Pick[] {
-  const start = text.indexOf('[');
+  // The array of objects, even when the model wraps it in prose or a code fence.
+  const start = text.search(/\[\s*\{/);
   const end = text.lastIndexOf(']');
   if (start < 0 || end <= start) return [];
   let parsed: z.infer<typeof agentPickSchema>[];
@@ -508,7 +509,9 @@ async function makePicks(userId: string): Promise<SavedPicks> {
     // inferenceOnly agents need the owner's id; toolContextSchema needs the context.
     const result = await picker.stream(prompt, { userId, context: { userId } });
     const done = await result.complete();
-    picks = done.type === 'done' ? parsePicks(done.text ?? '', allowed, liked, closest) : [];
+    const text = done.type === 'done' ? (done.text ?? '') : '';
+    picks = parsePicks(text, allowed, liked, closest);
+    if (picks.length === 0) console.warn(`[picks] no usable picks in the reply (${done.type}): ${text.slice(0, 800)}`);
   } catch (e: unknown) {
     console.warn('[picks] agent failed, using word matching:', e instanceof Error ? e.message : e);
     picks = [];
