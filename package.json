@@ -22,6 +22,8 @@
     "cleanup": "cdk-blocks dev stop --all",
     "prebuild": "blocks-generate-client",
     "build": "tsc --noEmit && vite build",
+    "build:amplify": "BLOCKS_STAGE=production npm run build",
+    "deploy:web": "npm run build:amplify && amplifygen3 deploy --prebuilt -e production --app talk-journal --region us-east-2",
     "preview": "vite preview",
     "deploy": "cdk-blocks deploy",
     "secret": "cdk-blocks secret",

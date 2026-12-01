@@ -1,0 +1,13 @@
+{
+  // Talk journal web app on Amplify Gen 3: the Vite SPA, deployed prebuilt from dist/
+  // (`npm run build:amplify`, then `amplifygen3 deploy --prebuilt -e production`).
+  // The API is the CDK Blocks stack (`npm run deploy`), on its own API Gateway origin.
+  "name": "talk-journal",
+  "deploy": { "install": "npm ci", "build": "npm run build:amplify", "output_directory": "dist" },
+  "spa_fallback": "/index.html",
+  "routes": {
+    // The CDK Blocks browser client looks up its API URL at /.blocks-sandbox/config.json on the page's
+    // origin. build:amplify writes that file as /blocks-config.json, since a dotted folder is easy to drop.
+    "/.blocks-sandbox/config.json": { "to": "/blocks-config.json" }
+  }
+}

@@ -23,6 +23,7 @@ import {
   Scope,
 } from 'aws-cdk-blocks';
 import { z } from 'zod';
+import { WEB_ORIGINS } from './web-origins.js';
 
 const scope = new Scope('talk-journal');
 
@@ -40,6 +41,10 @@ const auth = new Auth(scope, 'auth', {
   },
   session: {
     ttlSeconds: 86_400,
+    // The web app is on Amplify (*.amplify.app) and the API on API Gateway
+    // (*.amazonaws.com): two registrable domains, so the session cookie must be
+    // SameSite=None; Secure; Partitioned. Local dev (127.0.0.1) is unaffected.
+    crossDomain: true,
   },
   // The sign-in form asks for an email, as it did with AuthBasic. The default
   // ['username', 'email'] makes email an alias and refuses an email-shaped
@@ -92,7 +97,17 @@ function saveTalk(talk: Talk) {
   return talks.put({ userId: talk.userId, talkId: talk.talkId }, talk);
 }
 
-const recordings = new FileBucket(scope, 'recordings');
+// The browser PUTs the recording to a presigned S3 URL from the Amplify origin,
+// so the bucket needs a CORS rule for it (FileBucket does not inherit the API's
+// allowedOrigins). Playback uses <audio src>, which is not a CORS request.
+const recordings = new FileBucket(scope, 'recordings', WEB_ORIGINS.length > 0 ? {
+  corsRules: [{
+    allowedOrigins: [...WEB_ORIGINS],
+    allowedMethods: ['GET', 'PUT'],
+    allowedHeaders: ['Content-Type'],
+    maxAge: 3600,
+  }],
+} : {});
 
 // ─── Realtime ────────────────────────────────────────────────────────────────
 const rt = new Realtime(scope, 'updates', {
